@@ -27,6 +27,7 @@ import {
 import { SnapshotBuilder } from "./capture/builder.ts";
 import { registerCapture } from "./capture/register.ts";
 import { CompactionState, registerCompactionTracking } from "./compaction.ts";
+import { computeCompactionStats } from "./compaction-stats.ts";
 import { buildFallbackInjectionsSnapshot, buildInjectionsSnapshot } from "./injections.ts";
 import { resolveNextRequestModel } from "./model-identity.ts";
 import { isSupportedPiVersion } from "./pi-version.ts";
@@ -41,7 +42,7 @@ import { readAutoCompactReserveTokens } from "./settings.ts";
 import { SnapshotStore } from "./snapshot.ts";
 import { showInjectionsView } from "./ui/injections-view.ts";
 import { showUsageView } from "./ui/usage-view.ts";
-import { computeUsage, toReportedUsage } from "./usage.ts";
+import { computeUsage, staticOverheadTokens, toReportedUsage } from "./usage.ts";
 
 /**
  * Extension factory. Pi passes only `pi`; in-process tests pass `snapshots` to
@@ -117,16 +118,19 @@ export default function (pi: ExtensionAPI, snapshots = new SnapshotStore(), conf
 			activeToolNames: pi.getActiveTools(),
 			promptSources: collectPromptSources(pi.getAllTools(), pi.getCommands()),
 		});
+		const usage = computeUsage({
+			snapshot: current,
+			messages,
+			reported: toReportedUsage(ctx.getContextUsage()),
+			modelLabel: ctx.model?.id,
+			// Pi's routed-model lookup reads its session messages, not the request's changes
+			nextRequestModel: resolveNextRequestModel(ctx.model, branchMessages),
+			autoCompactReserveTokens: readAutoCompactReserveTokens(pi, ctx.model),
+		});
 		await showUsageView(ctx, {
-			usage: computeUsage({
-				snapshot: current,
-				messages,
-				reported: toReportedUsage(ctx.getContextUsage()),
-				modelLabel: ctx.model?.id,
-				// Pi's routed-model lookup reads its session messages, not the request's changes
-				nextRequestModel: resolveNextRequestModel(ctx.model, branchMessages),
-				autoCompactReserveTokens: readAutoCompactReserveTokens(pi, ctx.model),
-			}),
+			usage,
+			// Read on open, so a resumed or re-navigated branch reports its own compactions
+			compactionStats: computeCompactionStats(ctx.sessionManager.getBranch(), staticOverheadTokens(usage)),
 			degradedReason: latest.type === "missing" ? latest.degradedReason : undefined,
 			probingDisabled: latest.type === "unprobed",
 			// Reported inside the view: a notification would stay hidden behind the fullscreen overlay

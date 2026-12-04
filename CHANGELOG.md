@@ -1,5 +1,18 @@
 # Changelog
 
+## `[Unreleased]`
+
+### New
+* `[views]` Show compaction count, estimated freed tokens, and summary cost.
+### Changed
+* `[views]` Description notes drop from the tail, keeping the compaction history longest.
+* `[core]` `formatTokens` and `formatPercent` now live in `src/text.ts` and stay re-exported from `src/ui/usage-view.ts`.
+
+### Notes
+* Requires a Pi version that exports `estimateTokens` and `sessionEntryToContextMessages`.
+
+
+
 ## `[v0.8.2]` - 31.10.2026
 
 Adds clipboard copy and fixes mouse and trackpad wheel scrolling.

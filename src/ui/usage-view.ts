@@ -22,8 +22,11 @@ import {
 	type MapSize,
 	resolveCategoryColor,
 } from "../config.ts";
+import type { CompactionStats } from "../compaction-stats.ts";
 import type { ContextUsageSnapshot, UsageCategory, UsagePreviewEntry } from "../model.ts";
-import { normalizeInlineText, normalizePreviewText } from "../text.ts";
+import { formatPercent, formatTokens, normalizeInlineText, normalizePreviewText } from "../text.ts";
+// Re-exported for importers that reached these formatters through this module
+export { formatPercent, formatTokens };
 import { collectPreviewEntries } from "../usage.ts";
 import { colorize } from "./color.ts";
 import {
@@ -55,7 +58,14 @@ import {
 	wrapDescriptionLines,
 } from "./layout.ts";
 import { forcedMarker } from "./markers.ts";
-import { descriptionNoteLines, emptyPreviewNote, probingDisabledNote, thinkingNote, usageNote } from "./notes.ts";
+import {
+	compactionStatsNote,
+	descriptionNoteLines,
+	emptyPreviewNote,
+	probingDisabledNote,
+	thinkingNote,
+	usageNote,
+} from "./notes.ts";
 import {
 	isSearchNavigationKey,
 	matchStepDirection,
@@ -122,6 +132,8 @@ export interface UsageViewInput {
 	readonly categoryColors: CategoryColors;
 	/** Map geometry requested by configuration; the viewport clamps it per frame. */
 	readonly mapSize: MapSize;
+	/** Branch compaction history; absent when the branch holds no compaction. */
+	readonly compactionStats?: CompactionStats;
 }
 
 /** View-local denominator selected for the context map. */
@@ -509,12 +521,30 @@ export class UsageView {
 	 * Dashboard description, collapsed whole as soon as the map, the complete
 	 * legend, or the full map key would lose a row to it. It is the least
 	 * important block on the frame, so it goes before any of them degrades.
+	 *
+	 * Notes leave from the tail in priority order: the estimate disclaimer first,
+	 * then the capture and configuration notes, and the compaction history last.
+	 * An expanded tool tree already fills the frame in ordinary terminals, so the
+	 * history must not be the note that never gets a row.
 	 */
 	private dashboardDescriptionLines(width: number, availableRows: number, map: UsageMap | undefined): string[] {
-		const notes = [usageNote(), ...(this.input.probingDisabled === true ? [probingDisabledNote(this.theme)] : [])];
-		const lines = notes.flatMap((note) => descriptionNoteLines(this.theme, note, width));
-		const required = this.fullDashboardRows(width, map) + descriptionBlockRows(lines);
-		return required <= availableRows ? lines : [];
+		const stats = this.input.compactionStats;
+		const notes = [
+			...(stats === undefined ? [] : [compactionStatsNote(this.theme, stats)]),
+			...(this.input.probingDisabled === true ? [probingDisabledNote(this.theme)] : []),
+			usageNote(),
+		];
+		// Highest priority first; the last group is the first one dropped
+		const groups = notes.map((note) => descriptionNoteLines(this.theme, note, width));
+		const fits = (lines: readonly string[]): boolean =>
+			this.fullDashboardRows(width, map) + descriptionBlockRows(lines) <= availableRows;
+		// Each note stays whole: a partial one would ellipsize an explanation
+		while (groups.length > 0) {
+			const lines = groups.flat();
+			if (fits(lines)) return lines;
+			groups.pop();
+		}
+		return [];
 	}
 
 	/**
@@ -1430,23 +1460,4 @@ function categoryMarker(categoryId: string, depth: number): string {
 /** Token estimate carried by category, buffer, or free-space legend rows. */
 function legendTokens(row: LegendRow): number {
 	return row.type === "category" ? row.category.tokens : row.tokens;
-}
-
-/** Compact token count: 951, 3.7k, 43.8k, 1M. */
-export function formatTokens(tokens: number): string {
-	if (tokens < 1_000) return `${tokens}`;
-	if (tokens < 1_000_000) return `${trimTrailingZero((tokens / 1_000).toFixed(1))}k`;
-	return `${trimTrailingZero((tokens / 1_000_000).toFixed(1))}M`;
-}
-
-/** Percentage with one decimal below 10%: 0.4%, 4.2%, 96%. */
-export function formatPercent(ratio: number): string {
-	const percent = ratio * 100;
-	if (percent >= 10) return `${Math.round(percent)}%`;
-	return `${trimTrailingZero(percent.toFixed(1))}%`;
-}
-
-/** Drop a redundant ".0" fraction from a fixed-point rendering. */
-function trimTrailingZero(value: string): string {
-	return value.endsWith(".0") ? value.slice(0, -2) : value;
 }

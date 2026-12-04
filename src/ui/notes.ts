@@ -1,9 +1,10 @@
 /** Presentation notes, kept separate from layout and from the states they explain. */
 import type { Theme } from "@earendil-works/pi-coding-agent";
 
+import type { CompactionStats } from "../compaction-stats.ts";
 import type { InjectionItem } from "../model.ts";
 import type { GuardResult } from "../snapshot.ts";
-import { normalizeInlineText } from "../text.ts";
+import { formatTokens, formatUsd, normalizeInlineText } from "../text.ts";
 import { wrapDescriptionLines } from "./layout.ts";
 import { noteBulletLines } from "./markers.ts";
 
@@ -12,7 +13,7 @@ export type PayloadCheck = "pending" | "unchecked" | "partial";
 
 /** A note's identity survives copy changes; text may contain theme styling, never raw content. */
 export interface DescriptionNote {
-	readonly kind: "overview" | "degraded" | "probe" | "probing-disabled" | "payload-check" | "hidden-tools" | "payload-changes" | "thinking" | "empty";
+	readonly kind: "overview" | "degraded" | "probe" | "probing-disabled" | "payload-check" | "hidden-tools" | "payload-changes" | "thinking" | "empty" | "compaction";
 	readonly text: string;
 }
 
@@ -99,6 +100,23 @@ export function thinkingNote(): DescriptionNote {
 /** Empty content is explicit, rather than an unexplained blank preview. */
 export function emptyPreviewNote(): DescriptionNote {
 	return { kind: "empty", text: "No content captured for this category." };
+}
+
+/**
+ * Explain how the composition got here: the branch's compaction count, the
+ * tokens they estimated freed, and what their summaries cost. The caller omits
+ * the note entirely when the branch holds no compaction, so an untouched session
+ * gains no line.
+ */
+export function compactionStatsNote(theme: Theme, stats: CompactionStats): DescriptionNote {
+	const count = `${stats.count} ${stats.count === 1 ? "compaction" : "compactions"}`;
+	const rest: string[] = [];
+	// An unmeasurable freed share is absent rather than a misleading zero
+	if (stats.savedTokens > 0) rest.push(`freed ~${formatTokens(stats.savedTokens)} tok`);
+	// Same rule for the cost: a branch that recorded no usage is unknown, not free
+	if (stats.summaryCostKnown) rest.push(`summary cost ${formatUsd(stats.summaryCost)}`);
+	if (rest.length === 0) return { kind: "compaction", text: theme.fg("muted", count) };
+	return { kind: "compaction", text: theme.fg("muted", count) + theme.fg("dim", ` · ${rest.join(" · ")}`) };
 }
 
 /** Wrap a complete note; the caller decides whether the whole block fits. */

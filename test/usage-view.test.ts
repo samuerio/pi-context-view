@@ -13,11 +13,12 @@ import {
 	type MapSize,
 } from "../src/config.ts";
 import type { ContextUsageSnapshot } from "../src/model.ts";
-import { formatPercent, formatTokens, UsageView, type UsageViewInput } from "../src/ui/usage-view.ts";
+import { formatPercent, formatTokens } from "../src/text.ts";
+import { UsageView, type UsageViewInput } from "../src/ui/usage-view.ts";
 import { colorize } from "../src/ui/color.ts";
 import { type CopyActions, copiedNotice, type ScheduleTimeout } from "../src/ui/copy.ts";
 import {
-	descriptionNoteLines, emptyPreviewNote, probingDisabledNote, thinkingNote, usageNote,
+	compactionStatsNote, descriptionNoteLines, emptyPreviewNote, probingDisabledNote, thinkingNote, usageNote,
 } from "../src/ui/notes.ts";
 import { assertFrame, containsBlock, createTheme, frameText, stripSgr, stripStyle, wholeOrAbsent } from "./harness/frame.ts";
 import { mouseEvent, wheelEvent } from "./harness/mouse.ts";
@@ -297,6 +298,61 @@ test("UsageView explains disabled probing in its description, not as a notice", 
 	assert.ok(containsBlock(lines, descriptionNoteLines(theme, probingDisabledNote(theme), 100)));
 	const plainView = createView(theme, { usage: usage() }, () => {}, () => 60).render(100).map(stripSgr);
 	assert.deepEqual(plain.slice(0, 6), plainView.slice(0, 6), "no notice rows above the dashboard");
+});
+
+test("UsageView reports the branch's compaction history in its description", () => {
+	const theme = createTheme();
+	const stats = { count: 3, savedTokens: 37_400, summaryCost: 0.0124, summaryCostKnown: true };
+	const view = createView(theme, { usage: usage(), compactionStats: stats }, () => {}, () => 60);
+	const lines = view.render(100);
+	assertFrame(lines, 100, 60);
+	assert.ok(containsBlock(lines, descriptionNoteLines(theme, compactionStatsNote(theme, stats), 100)));
+	const text = frameText(lines);
+	assert.ok(text.includes("3 compactions"), text);
+	assert.ok(text.includes("freed ~37.4k tok"), text);
+	assert.ok(text.includes("summary cost $0.0124"), text);
+});
+
+test("UsageView adds no compaction line to a branch without compactions", () => {
+	const theme = createTheme();
+	const lines = createView(theme, { usage: usage() }, () => {}, () => 60).render(100);
+	assert.ok(!frameText(lines).includes("compaction"), "an untouched session stays quiet");
+});
+
+test("UsageView states a single compaction in the singular", () => {
+	const theme = createTheme();
+	const stats = { count: 1, savedTokens: 0, summaryCost: 0.5, summaryCostKnown: true };
+	const lines = createView(theme, { usage: usage(), compactionStats: stats }, () => {}, () => 60).render(100);
+	const text = frameText(lines);
+	assert.ok(text.includes("1 compaction · summary cost $0.50"), text);
+	assert.ok(!text.includes("freed"), "an unmeasurable freed share is absent, never zero");
+});
+
+test("UsageView drops description notes from the tail, keeping the history longest", () => {
+	const theme = createTheme();
+	const stats = { count: 2, savedTokens: 5_000, summaryCost: 0.02, summaryCostKnown: true };
+	const base = descriptionNoteLines(theme, usageNote(), 100);
+	const problem = descriptionNoteLines(theme, probingDisabledNote(theme), 100);
+	const compaction = descriptionNoteLines(theme, compactionStatsNote(theme, stats), 100);
+	let height = 100;
+	const view = createView(theme, { usage: usage(), probingDisabled: true, compactionStats: stats }, () => {}, () => height);
+	const full = view.render(100);
+	assert.ok(containsBlock(full, compaction));
+	const observed = new Set<string>();
+	for (height = 12; height <= 100; height++) {
+		const lines = view.render(100);
+		assertFrame(lines, 100, height);
+		const hasStats = wholeOrAbsent(lines, compaction);
+		const hasProblem = wholeOrAbsent(lines, problem);
+		const hasBase = wholeOrAbsent(lines, base);
+		// Notes leave from the tail, so presence is always a prefix of the ranks
+		observed.add(`${Number(hasStats)}${Number(hasProblem)}${Number(hasBase)}`);
+	}
+	// Only prefixes survive: everything, history+problem, history alone, nothing
+	const prefixes = new Set(["111", "110", "100", "000"]);
+	assert.ok([...observed].every((state) => prefixes.has(state)), [...observed].join(","));
+	height = 100;
+	assert.deepEqual(view.render(100), full);
 });
 
 test("UsageView toggles a view-local Fit map and clears its cached frame", () => {

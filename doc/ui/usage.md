@@ -71,6 +71,25 @@ edits belong to Injections; do not add change markers throughout this overview.
 The legend has no filter: it holds only a few categories, so scanning beats
 typing. Search starts inside a category preview.
 
+## Compaction history
+
+Explain how the composition came to be, next to the `Compacted Data` category it
+accounts for: one description bullet with the branch's compaction count, the
+tokens those compactions estimated freed, and what their summaries cost.
+
+The bullet is history, not composition, so it lives in the description block.
+Within that block it outranks the estimate disclaimer and the capture and
+configuration notes: an expanded tool tree fills an ordinary terminal, and a
+lower rank would keep the history off the frame entirely. A frame that cannot
+hold every note drops them from the tail, the disclaimer first and the history
+last, and drops whole notes rather than ellipsizing one. A branch without a
+compaction shows no bullet rather than a zero, and an unmeasurable freed share
+leaves that segment out.
+
+Present the freed tokens as an estimate. The recorded pre-compaction usage was
+measured with the prompt and tools of its own time;
+[views.md](../architecture/views.md#usage) owns the accounting.
+
 ## Category preview
 
 Preserve chronology and entry identity for conversation content, and meaningful

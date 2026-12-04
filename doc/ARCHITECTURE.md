@@ -113,6 +113,7 @@ flowchart TD
 | `src/capture/redact.ts`      | Redact image payloads and signatures from messages a snapshot retains.                                        |
 | `src/capture/builder.ts`     | SnapshotBuilder: defer the diff, publish snapshots and guard updates, release copies.                         |
 | `src/compaction.ts`          | Track the compaction lifecycle for the probe preconditions and the command refusal.                           |
+| `src/compaction-stats.ts`    | Estimate the branch's compaction count, freed tokens, and summary cost; no Pi runtime needed.                 |
 | `src/snapshot.ts`            | Define request snapshots; SnapshotStore keeps only the latest snapshot.                                       |
 | `src/probe/filter.ts`        | ProbeFilter: hold and restore probe identities; filter requests in `context_with_system`.                     |
 | `src/probe/silent-probe.ts`  | SilentProbe: claim, abort, blank, and omit the probe run; persist its identities.                             |
@@ -134,7 +135,7 @@ flowchart TD
 | `src/usage.ts`               | Classify messages; build usage totals and previews.                                                           |
 | `src/model.ts`               | Define types, ownership, hierarchy, and grouping.                                                             |
 | `src/model-identity.ts`      | Same-model check of Pi's thinking replay; resolve the next request's model for Usage.                         |
-| `src/text.ts`                | Sanitize dynamic text before terminal display.                                                                |
+| `src/text.ts`                | Sanitize dynamic text before terminal display; format tokens, percentages, and costs.                         |
 | `src/ui/`                    | Handle navigation, layout, previews, and fullscreen rendering.                                                |
 | `test/harness/`              | Mock provider, settings stub, and command runner for tests; see [validation.md](architecture/validation.md).  |
 | `test/fixtures/`             | Independent regular-test extensions that change requests at each lifecycle point, for both load orders.       |

@@ -5,7 +5,7 @@ import { test } from "node:test";
 import type { InjectionItem } from "../src/model.ts";
 import type { GuardResult } from "../src/snapshot.ts";
 import {
-	descriptionNoteLines, injectionsNotes, payloadCheck, requestOriginLabel,
+	compactionStatsNote, descriptionNoteLines, injectionsNotes, payloadCheck, requestOriginLabel,
 	thinkingNote, usageNote, type PayloadCheck,
 } from "../src/ui/notes.ts";
 import { markerLegendLines, partMarkers, type ContextMarker } from "../src/ui/markers.ts";
@@ -52,6 +52,32 @@ test("notes select only applicable capture metadata and sanitize dynamic values"
 test("disabled probing replaces the degraded note instead of adding to it", () => {
 	const kinds = injectionsNotes(createTheme(), { items: [], probingDisabled: true }).map((note) => note.kind);
 	assert.deepEqual(kinds, ["overview", "probing-disabled"]);
+});
+
+test("compaction history reads as one bullet with the count, freed share, and summary cost", () => {
+	const theme = createTheme();
+	const plural = frameText(descriptionNoteLines(
+		theme, compactionStatsNote(theme, { count: 3, savedTokens: 37_400, summaryCost: 0.0124, summaryCostKnown: true }), 1_000,
+	));
+	assert.ok(plural.includes("3 compactions"));
+	assert.ok(plural.includes("freed ~37.4k tok"));
+	assert.ok(plural.includes("summary cost $0.0124"));
+
+	const singular = frameText(descriptionNoteLines(
+		theme, compactionStatsNote(theme, { count: 1, savedTokens: 0, summaryCost: 1.5, summaryCostKnown: true }), 1_000,
+	));
+	assert.ok(singular.includes("1 compaction"));
+	assert.ok(!singular.includes("freed"), "an unmeasurable freed share is left out, not zeroed");
+	assert.ok(singular.includes("summary cost $1.50"));
+	assert.equal(compactionStatsNote(theme, { count: 2, savedTokens: 1, summaryCost: 0, summaryCostKnown: true }).kind, "compaction");
+
+	// A branch that recorded no usage reports the count alone, never a free summary
+	const unknown = frameText(descriptionNoteLines(
+		theme, compactionStatsNote(theme, { count: 2, savedTokens: 9_000, summaryCost: 0, summaryCostKnown: false }), 1_000,
+	));
+	assert.ok(unknown.includes("2 compactions"));
+	assert.ok(unknown.includes("freed ~9k tok"));
+	assert.ok(!unknown.includes("summary cost"), "an unrecorded cost is unknown, not free");
 });
 
 test("each note wraps completely rather than freezing a sentence or line count", () => {

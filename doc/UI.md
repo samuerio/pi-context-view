@@ -62,6 +62,10 @@ Wrap them fully or collapse the whole block; never leave a partial explanation
 or ellipsize it. Restore the block when space returns. Long lists and previews
 must still be able to show explanations without requiring all content to fit.
 
+A description block may hold several independent notes. Drop those whole, from
+the tail of the block, before giving up the block itself: each note stays
+complete, and the note a view needs most keeps its row longest.
+
 Do not collapse important status with these descriptions. Capture limitations,
 degraded reasons, configuration problems, and the Injections total and selected
 row's status must remain discoverable. Per-view pages define what stays visible

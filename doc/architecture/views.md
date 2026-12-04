@@ -319,6 +319,14 @@ The UI receives `ctx.getContextUsage()` separately. Its reported total is not
 used to force category estimates to match. Map rendering rules belong to
 [ui/usage.md](../ui/usage.md#context-map).
 
+Compaction history is derived on open, not captured: `openUsage()` walks
+`ctx.sessionManager.getBranch()` for the branch's compaction count, estimated
+freed tokens, and summary cost. Reading it there keeps a resumed session, a
+branch navigation, and a reopened view correct without a second cache of
+compaction events. The estimates stay approximate: each recorded `tokensBefore`
+is compared against the current request's static prompt and tool overhead.
+Presentation belongs to [ui/usage.md](../ui/usage.md#compaction-history).
+
 ### Auto-compaction Reserve
 
 Read the reserve from Pi's live merged settings each time Usage opens.

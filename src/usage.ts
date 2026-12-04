@@ -90,6 +90,33 @@ export function toReportedUsage(usage: ContextUsage | undefined): ReportedContex
 }
 
 /**
+ * Top-level categories describing what every request carries regardless of the
+ * conversation: pi's prompt, the instruction files and skills it appends, and
+ * the tool definitions sent beside them. Tool Output's children are breakdowns,
+ * so only top-level categories are listed.
+ */
+const STATIC_CONTEXT_CATEGORY_IDS: ReadonlySet<string> = new Set([
+	"system-prompt",
+	"context-files",
+	"skills",
+	"built-in-tools",
+	"custom-tools",
+	"mcp-tools",
+]);
+
+/**
+ * Tokens a request keeps spending after a compaction summarized its
+ * conversation: the prompt and tool overhead the recorded `tokensBefore` already
+ * counted. Conversation categories are left out, so the value cannot swallow the
+ * whole context and push a freed estimate to zero.
+ */
+export function staticOverheadTokens(snapshot: ContextUsageSnapshot): number {
+	return snapshot.categories
+		.filter((category) => STATIC_CONTEXT_CATEGORY_IDS.has(category.id))
+		.reduce((sum, category) => sum + category.tokens, 0);
+}
+
+/**
  * Map frozen snapshot items to prompt/tool/instruction/skill categories. System
  * Prompt counts all of its text, including what extensions added to it.
  */
